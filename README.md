@@ -110,8 +110,11 @@ avec ↑/↓ puis Entrée. Ex. `reviens coeur`, `minuit chretien`, `gloire jesus
 continue de saisir des chiffres (Home→7, Inser→0, etc.) — pas de panique en plein
 culte. Les touches `/ * - + .` gardent leur rôle quel que soit l'état de NumLock.
 
-Le mur ne change qu'à la **validation** (aperçu privé sur le panneau entre-temps).
-Un résultat trouvé dans les paroles est projeté à partir de la **page 1**.
+Le panneau de contrôle affiche un **miroir fidèle du projecteur** (même image,
+même format) : l'opérateur n'a pas besoin de regarder le mur. Pendant la frappe,
+le miroir ne bouge pas ; il n'est mis à jour qu'à la **validation** (3 chiffres,
+Entrée, ou choix d'un résultat). Un résultat trouvé dans les paroles est projeté
+à partir de la **page 1**.
 
 ### Mode Paramètres
 
@@ -135,7 +138,14 @@ En ligne de commande :
 
 - Sélecteur de chant, titre, recueil + numéro.
 - Liste de **blocs** ; chaque bloc : `[type ▾] [× n] [saut de page avant] [✂ ↑ ↓ 🗑]`
-  + zone de texte (une ligne par ligne). Type = couplet / refrain / pont / libre.
+  + zone de texte (une ligne par ligne).
+  Type = **couplet** (numéroté), **refrain**, **pont**, **libre**, ou **suite**
+  (= continuation d'un couplet : même retrait, **sans numéro**, collée au bloc
+  précédent — pratique pour isoler des lignes répétées).
+- **Répétitions** : mettre `× n` sur un bloc le marque d'une **accolade à droite**
+  qui embrasse ses lignes. Pour répéter seulement une partie d'un couplet :
+  **✂ scinder** la ou les lignes concernées et passer ce sous-bloc en **suite**
+  avec `× 2` → l'accolade ne couvre que ces lignes (la numérotation les ignore).
   - **✂ Scinder** : coupe le bloc au curseur ; ce qui suit part dans un nouveau
     bloc juste après (même type).
 - **+ Ajouter un bloc**, **Nouveau**, **Dupliquer**, **Supprimer**,
@@ -167,7 +177,7 @@ affiche à l'ACTR) :
   à la ligne) ;
 - **couplets numérotés automatiquement** (1, 2, 3…), refrain en couleur — fin des
   incohérences de numéros/retraits ;
-- **répétitions `× n`** portées par le bloc (marquées à droite) ;
+- **répétitions** portées par le bloc, marquées par une **accolade `}× n`** à droite ;
 - **code par page** conservé (`E504A`, `E504B`…), à la **même taille que le titre** ;
 - **taille de police uniforme** sur toutes les pages d'un même chant.
 

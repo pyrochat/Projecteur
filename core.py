@@ -57,6 +57,7 @@ DEFAULT_STYLE = {
     "retrait_suspendu": 64,
     "retrait_tab": 72,
     "retrait_refrain": 0,
+    "brace_gutter": 120,
     "alignement_vertical": "centre",
     "coupure_ligne": False,
     "afficher_code": True,
@@ -412,25 +413,36 @@ class Renderer:
         s = self.s
         if role == "refrain":
             return left + s["retrait_refrain"]
-        if role == "couplet":
+        if role in ("couplet", "suite"):   # 'suite' = continuation non numerotee
             return left + s["retrait_suspendu"]
         return left
 
     def _build_items(self, draw, page, nums, font, left, right):
-        """Pour une page : liste d'items {x, col, num, rows[], rep}."""
+        """Pour une page : liste d'items {x, rmax, col, num, rows[], rep, role}."""
         wrap = self.s.get("coupure_ligne", False)
+        gut = self.s.get("brace_gutter", 120)
         items = []
         for gi, b in page:
             role = b["role"]
+            rep = b.get("rep", 1)
             x = self._block_x_col(role, left)
+            rmax = right - (gut if rep > 1 else 0)   # place reservee pour l'accolade
             col = self.col_refrain if role == "refrain" else self.col_verset
             num = f"{nums.get(gi)}." if (role == "couplet" and gi in nums) else None
             rows = []
             for ligne in b["lignes"]:
-                rows += self._wrap(draw, ligne, font, right - x) if wrap else [ligne]
-            items.append({"x": x, "col": col, "num": num,
-                          "rows": rows, "rep": b.get("rep", 1)})
+                rows += self._wrap(draw, ligne, font, rmax - x) if wrap else [ligne]
+            items.append({"x": x, "rmax": rmax, "col": col, "num": num,
+                          "rows": rows, "rep": rep, "role": role})
         return items
+
+    def _items_height(self, items, lh, gap):
+        h = 0.0
+        for i, it in enumerate(items):
+            if i > 0 and it["role"] != "suite":   # une 'suite' est collee au bloc precedent
+                h += gap
+            h += len(it["rows"]) * lh
+        return h
 
     def _page_metrics(self, draw, page, nums, size, left, right):
         """(hauteur_totale, debordement_largeur) d'une page a cette taille."""
@@ -438,16 +450,29 @@ class Renderer:
         lh = size * self.s["interligne"]
         gap = size * self.s["espace_paragraphe"]
         items = self._build_items(draw, page, nums, font, left, right)
-        n_lines = sum(len(it["rows"]) for it in items)
-        total = n_lines * lh + gap * max(0, len(items) - 1)
+        total = self._items_height(items, lh, gap)
         overflow = False
         if not self.s.get("coupure_ligne", False):
             for it in items:
                 for seg in it["rows"]:
-                    if it["x"] + draw.textlength(seg, font=font) > right:
+                    if it["x"] + draw.textlength(seg, font=font) > it["rmax"]:
                         overflow = True
                         break
         return total, overflow
+
+    def _draw_brace(self, draw, right, y0, y1, n, color, size):
+        """Accolade droite embrassant les lignes repetees + '× n'."""
+        g = self.s.get("brace_gutter", 120)
+        xb = right - g + 24
+        top, bot = y0 + 4, y1 - 4
+        mid = (top + bot) / 2
+        w = max(2, int(size / 26))
+        draw.line([(xb, top), (xb, bot)], fill=color, width=w)        # barre
+        draw.line([(xb, top), (xb - 9, top)], fill=color, width=w)    # serif haut
+        draw.line([(xb, bot), (xb - 9, bot)], fill=color, width=w)    # serif bas
+        draw.line([(xb, mid), (xb + 10, mid)], fill=color, width=w)   # pointe
+        lf = self.font(max(20, int(size * 0.82)), self.s["corps_gras"])
+        draw.text((xb + 17, mid), f"× {n}", font=lf, fill=color, anchor="lm")
 
     def _fit_page(self, draw, page, nums, left, right, max_h):
         s = self.s
@@ -518,13 +543,15 @@ class Renderer:
         lh = size * s["interligne"]
         gap = size * s["espace_paragraphe"]
         items = self._build_items(draw, page, nums, font, left, right)
-        total = sum(len(it["rows"]) for it in items) * lh + gap * max(0, len(items) - 1)
+        total = self._items_height(items, lh, gap)
         if s["alignement_vertical"] == "haut":
             y = body_top
         else:
             y = body_top + max(0, (body_bottom - body_top - total) / 2)
 
-        for it in items:
+        for i, it in enumerate(items):
+            if i > 0 and it["role"] != "suite":   # 'suite' collee au bloc precedent
+                y += gap
             y0 = y
             for j, seg in enumerate(it["rows"]):
                 if j == 0 and it["num"]:
@@ -533,10 +560,7 @@ class Renderer:
                 draw.text((it["x"], y), seg, font=font, fill=it["col"], anchor="la")
                 y += lh
             if it["rep"] > 1 and it["rows"]:
-                cy = (y0 + y - lh) / 2
-                draw.text((right, cy), f"× {it['rep']}", font=font,
-                          fill=it["col"], anchor="rm")
-            y += gap
+                self._draw_brace(draw, right, y0, y, it["rep"], it["col"], size)
         return img
 
 

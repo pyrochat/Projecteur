@@ -72,9 +72,13 @@ HELP_HTML = f"""
 <h3>Éditer un chant (F4)</h3>
 <ul>
 <li>Choisir le chant ; modifier <b>titre / recueil / numéro</b> et les <b>blocs</b>
-    (couplet, refrain, pont, libre). Les couplets sont numérotés automatiquement.</li>
-<li>Par bloc : type, <b>× n</b> (répétition), <b>saut de page</b>,
-    <b>✂</b> scinder au curseur, <b>↑ ↓</b> déplacer, <b>🗑</b> supprimer.</li>
+    (couplet, refrain, pont, libre, <b>suite</b>). Les couplets sont numérotés
+    automatiquement ; une <b>suite</b> continue un couplet (même retrait, sans
+    numéro, collée au précédent).</li>
+<li>Par bloc : type, <b>× n</b> (répétition, marquée d'une <b>accolade</b> à droite),
+    <b>saut de page</b>, <b>✂</b> scinder au curseur, <b>↑ ↓</b> déplacer, <b>🗑</b> supprimer.</li>
+<li>Répéter une partie d'un couplet : <b>✂</b> isoler les lignes, passer ce sous-bloc
+    en <b>suite</b> avec <b>× 2</b> → l'accolade ne couvre que ces lignes.</li>
 <li><b>Renommer</b> = changer recueil/numéro puis <b>Enregistrer</b>.
     <b>Dupliquer</b> = copie sous un nouveau code (l'original reste).</li>
 <li><b>Enregistrer le chant</b> (→ chants.json) ·
@@ -365,7 +369,10 @@ def build_app(build_dir, pptm_path, style_path, library_path):
 
         def setSourcePixmap(self, pm):
             self._src = pm
-            self._update()
+            if pm is None:
+                self.label.clear()
+            else:
+                self._update()
 
         def pixmap(self):
             return self.label.pixmap()
@@ -441,10 +448,9 @@ def build_app(build_dir, pptm_path, style_path, library_path):
             self.info.setStyleSheet("font-size:19px;color:#aab;")
             self.info.setAlignment(QtCore.Qt.AlignCenter)
             self.info.setWordWrap(True)
-            self.apercu = QtWidgets.QLabel()
-            self.apercu.setStyleSheet("background:#000;")
-            self.apercu.setAlignment(QtCore.Qt.AlignCenter)
-            self.apercu.setMinimumHeight(240)
+            # miroir : toujours identique au projecteur (mis a jour a la validation)
+            self.mirror = AspectFrame(style["largeur"] / style["hauteur"])
+            self.mirror.setMinimumHeight(240)
             self.results = QtWidgets.QListWidget()
             self.results.setStyleSheet(
                 "background:#0b0e15;color:#dde;font-size:16px;"
@@ -458,9 +464,9 @@ def build_app(build_dir, pptm_path, style_path, library_path):
             self.etat.setAlignment(QtCore.Qt.AlignCenter)
             lay = QtWidgets.QVBoxLayout(self)
             lay.addWidget(self.saisie)
+            lay.addWidget(self.results)
+            lay.addWidget(self.mirror, 1)
             lay.addWidget(self.info)
-            lay.addWidget(self.apercu, 1)
-            lay.addWidget(self.results, 1)
             lay.addWidget(self.etat)
             self.refresh()
 
@@ -491,9 +497,8 @@ def build_app(build_dir, pptm_path, style_path, library_path):
                 k = self.resolver.current_key()
                 if k in songs:
                     s = songs[k]
-                    self.info.setText(f"{s['display']} — {s['title']} "
-                                      f"({len(s['pages'])} p.)")
-                    self._show_thumb(s["pages"][0])
+                    self.info.setText(f"▸ {s['display']} — {s['title']} "
+                                      f"— Entrée pour projeter")
                 else:
                     self.info.setText(f"{k} — introuvable")
             else:
@@ -504,12 +509,6 @@ def build_app(build_dir, pptm_path, style_path, library_path):
             self.etat.setText(f"Projection: {w} | {len(scr)} ecran(s) | "
                               + ("index OK" if state["index_ok"]
                                  else "AUCUN rendu — Parametres > Tout regenerer"))
-
-        def _show_thumb(self, fname):
-            self.apercu.show()
-            self.apercu.setPixmap(pixmap(fname).scaled(
-                self.apercu.size(), QtCore.Qt.KeepAspectRatio,
-                QtCore.Qt.SmoothTransformation))
 
         # --- recherche ---
         def set_query(self, q):
@@ -527,10 +526,8 @@ def build_app(build_dir, pptm_path, style_path, library_path):
                 if self.results.count():
                     self.results.setCurrentRow(0)
                 self.results.show()
-                self.apercu.hide()
             else:
                 self.results.hide()
-                self.apercu.show()
             self.refresh()
 
         def clear_query(self):
@@ -538,7 +535,6 @@ def build_app(build_dir, pptm_path, style_path, library_path):
                 self.query = ""
                 self.results.clear()
                 self.results.hide()
-                self.apercu.show()
 
         def _preview_selected(self, row):
             if row < 0:
@@ -546,9 +542,9 @@ def build_app(build_dir, pptm_path, style_path, library_path):
             key = self.results.item(row).data(QtCore.Qt.UserRole)
             s = state["songs"].get(key)
             if s:
-                # apercu cote panneau (le mur ne change qu'a la validation)
-                self.info.setText(f"{s['display']} — {s['title']} "
-                                  f"({len(s['pages'])} p.)  [Entree pour projeter]")
+                # le mur ne change qu'a la validation (Entree) ; ici juste l'info
+                self.info.setText(f"▸ {s['display']} — {s['title']} "
+                                  f"— Entrée pour projeter")
 
         # --- projection ---
         def project_key(self, key):
@@ -572,7 +568,9 @@ def build_app(build_dir, pptm_path, style_path, library_path):
                 return
             pages = self.song["pages"]
             self.page = max(0, min(self.page, len(pages) - 1))
-            self.projection.show_pixmap(pixmap(pages[self.page]))
+            pm = pixmap(pages[self.page])
+            self.projection.show_pixmap(pm)
+            self.mirror.setSourcePixmap(pm)        # miroir identique au mur
             self.last_shown = (self.cur_key, self.page)
             self.info.setText(f"▶ {self.song['display']} — {self.song['title']} "
                               f"(page {self.page + 1}/{len(pages)})")
@@ -696,6 +694,7 @@ def build_app(build_dir, pptm_path, style_path, library_path):
                 self.song = None
                 self.cur_key = None
                 self.projection.blackout()
+                self.mirror.setSourcePixmap(None)
 
     # ----- mode PARAMETRES -----
     class SettingsPanel(QtWidgets.QWidget):
@@ -1016,7 +1015,9 @@ def build_app(build_dir, pptm_path, style_path, library_path):
             self.setStyleSheet("QFrame{background:#141a24;border:1px solid #28303f;"
                                "border-radius:4px;margin:2px;}")
             self.type = QtWidgets.QComboBox()
-            self.type.addItems(["couplet", "refrain", "pont", "libre"])
+            self.type.addItems(["couplet", "refrain", "pont", "libre", "suite"])
+            self.type.setToolTip("'suite' = continuation d'un couplet : même "
+                                 "retrait, sans numéro, collée au bloc précédent")
             self.type.setCurrentText(block.get("role", "libre"))
             self.rep = QtWidgets.QSpinBox()
             self.rep.setRange(1, 9)
