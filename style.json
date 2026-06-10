@@ -1,0 +1,32 @@
+{
+ "largeur": 1440,
+ "hauteur": 1080,
+ "fond": "#000000",
+ "couleur_titre": "#A3B68D",
+ "couleur_code": "#FFFFFF",
+ "couleur_verset": "#FFFFFF",
+ "couleur_refrain": "#A3B68D",
+ "police": "arial.ttf",
+ "police_grasse": "arialbd.ttf",
+ "police_titre": "arialbd.ttf",
+ "titre_gras": true,
+ "corps_gras": false,
+ "marge_x": 80,
+ "marge_haut": 24,
+ "marge_bas": 50,
+ "taille_titre": 64,
+ "taille_corps_max": 80,
+ "taille_corps_min": 22,
+ "interligne": 1.16,
+ "espace_paragraphe": 0.4,
+ "retrait_suspendu": 64,
+ "retrait_tab": 72,
+ "retrait_refrain": 0,
+ "alignement_vertical": "centre",
+ "coupure_ligne": false,
+ "afficher_code": true,
+ "afficher_titre": true,
+ "refrain_hex": [
+  "A3B68D"
+ ]
+}

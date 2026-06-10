@@ -1,0 +1,17 @@
+# --- Donnees sous droit d'auteur : NON distribuees (depot public) ---
+# Paroles des chants (source de verite, propre a chaque eglise)
+chants.json
+# Rendus generes (images de paroles + index) ; regenerables depuis chants.json
+build/
+# Exports PDF (paroles)
+*.pdf
+
+# --- Python ---
+__pycache__/
+*.pyc
+*.pyo
+
+# --- Artefacts divers ---
+*.tmp.*
+.DS_Store
+Thumbs.db
